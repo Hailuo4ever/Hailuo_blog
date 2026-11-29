@@ -1,7 +1,7 @@
 ---
-title: Ch1 计算机系统概论
+title: CO-Ch1 计算机系统概论
 published: 2026-09-01
-description: "Principles of Computer Organization"
+description: "Principles of Computer Organization Chapter 1"
 image: https://img.hailuo4ever.com/cover/notebook.png
 tags: [计组]
 category: "school_lecture"
@@ -149,3 +149,6 @@ $\boxed{T=\frac{\text{指令数}\times CPI}{\text{主频}}}$，$\boxed{MIPS=\fra
 
 $\boxed{MAR位数=\log_2(\text{存储单元数})}$，$\boxed{MDR位数=\text{存储字长}}$
 
+# 器件与逻辑电路
+
+![](https://img.hailuo4ever.com/CO_Image/ch1-1.png)

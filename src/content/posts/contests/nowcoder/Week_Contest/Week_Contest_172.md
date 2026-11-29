@@ -11,7 +11,7 @@ lang: ""
 
 > [!NOTE]
 >
-> 比赛链接：[牛客周赛 Round 172内测](https://ac.nowcoder.com/acm/contest/144371#question)
+> 比赛链接：[牛客周赛 Round 172](https://ac.nowcoder.com/acm/contest/144191#question)
 
 # A - qc的等比数列
 
@@ -397,7 +397,7 @@ int main()
 
 ```
 
-# E - qc分组
+# E old- qc分组
 
 > 关键词：枚举
 
@@ -494,6 +494,208 @@ int main()
 
 ```
 
+# E - qc的环
+
+> 关键词：Kruskal，启发式合并
+
+## 思路
+
+一个顶点能够到达环，当且仅当它所在的连通块上存在环。
+
+我们考虑这个合并过程很像 `Kruskal`，我们研究一下这个加边过程。在 `Kruskal` 的过程中，我们要舍弃祖先相同的 $u,v$，但在本道题中这个关系很重要。因为如果两个点祖先相同，且他们目前不在一个连通块里，他们一定会形成一个环。
+
+**把所有连通块分成两类：无环连通块和有环连通块**，对加入第 $i$ 条边的情况分类讨论。
+
+如果两个点已经处于同一个连通块，据上所述，整个连通块第一次出现环。因此直接更新当前连通块内所有顶点的答案。
+
+如果是两个无环连通块合并，则就是朴素的 `Kruskal` 的合并情况，此时是一棵树，什么都不用做。
+
+如果是一个有环连通块和一个无环连通块合并，此时我们需要更新无环连通块中所有点的答案为 $i$，有环连通块中的答案不变。
+
+考虑如何维护连通块信息。不妨开一个 `map<int, vector<int>> g`，其中 $g[u]=\{x\mid find(x)=u\}$。
+
+但我们只维护尚未出现环的连通块，也就是 $g$ 中始终存储尚未确定答案的顶点。`g.count(u)` 成立代表有环。
+
+当某个连通块首次出现环时，我们直接更新答案，然后删除对应的键值对，即：
+
+```c++
+for (auto x : g[u])
+    ans[x] = i;
+
+g.erase(u);
+```
+
+为了保证复杂度，我们再使用一下启发式合并即可。
+
+## Code
+
+```c++
+// Problem: E
+// Contest: NowCoder
+// URL: https://ac.nowcoder.com/acm/contest/144371/E
+// Time: 2026-11-26 21:42:05
+#include <bits/stdc++.h>
+#include <cassert>
+using namespace std;
+
+#ifdef LOCAL
+#include "Debug.hpp"
+#else
+#define debug(...) ((void) 0)
+#endif
+
+#define endl '\n'
+#define all(x) (x).begin(), (x).end()
+#define eb emplace_back
+
+using ll = long long;
+using ld = long double;
+using ull = unsigned long long;
+using pii = pair<int, int>;
+using pdd = pair<double, double>;
+using pll = pair<long long, long long>;
+using i128 = __int128;
+
+const int dx[] = {-1, 0, 1, 0, -1, 1, 1, -1};
+const int dy[] = {0, 1, 0, -1, 1, 1, -1, -1};
+const int inf = 0x3f3f3f3f;
+const int N = 0;
+const ll INF = 4e18;
+
+mt19937 rnd(chrono::steady_clock::now().time_since_epoch().count());
+int rand(int l, int r)
+{
+    return uniform_int_distribution<int>(l, r)(rnd);
+}
+
+struct DSU
+{
+    vector<int> fa, sz;
+
+    DSU() {}
+
+    DSU(int n)
+    {
+        init(n);
+    }
+
+    void init(int n)
+    {
+        fa.resize(n + 1);
+        sz.assign(n + 1, 1);
+
+        iota(fa.begin(), fa.end(), 0);
+    }
+
+    int find(int x)
+    {
+        if (fa[x] == x)
+            return x;
+
+        return fa[x] = find(fa[x]);
+    }
+
+    bool merge(int x, int y)
+    {
+        x = find(x), y = find(y);
+
+        if (x == y)
+            return false;
+
+        if (sz[x] < sz[y])
+            swap(x, y);
+
+        fa[y] = x, sz[x] += sz[y];
+        return true;
+    }
+
+    bool connected(int x, int y)
+    {
+        return find(x) == find(y);
+    }
+
+    int sze(int x)
+    {
+        return sz[find(x)];
+    }
+};
+
+void solve()
+{
+    int n, m;
+    cin >> n >> m;
+
+    DSU dsu(n);
+
+    // [u, vec] 表示以 u 为根节点的连通块, vec 表示该连通块内所有尚未确定答案的顶点
+    // res[u] 为顶点 u 的答案
+    map<int, vector<int>> g;
+    vector<int> res(n + 1, -1);
+
+    for (int i = 1; i <= n; i++)
+        g[i].eb(i);
+
+    auto calc = [&](int u, int t) -> void
+    {
+        if (!g.count(u))
+            return;
+
+        for (auto x: g[u])
+            res[x] = t;
+
+        g.erase(u);
+    };
+
+    for (int i = 1; i <= m; i++)
+    {
+        int u, v;
+        cin >> u >> v;
+
+        u = dsu.find(u), v = dsu.find(v);
+
+        if (u == v)
+            calc(u, i);
+        else
+        {
+            if (dsu.sz[u] < dsu.sz[v])
+                swap(u, v);
+
+            if (g.count(u) and g.count(v))
+            {
+                auto &a = g[u];
+                auto &b = g[v];
+
+                for (auto x: b)
+                    a.eb(x);
+
+                g.erase(v);
+            }
+            else
+                calc(u, i), calc(v, i);
+        }
+
+        dsu.merge(u, v);
+    }
+
+    for (int i = 1; i <= n; i++)
+        cout << res[i] << " \n"[i == n];
+}
+
+int main()
+{
+    ios::sync_with_stdio(0), cin.tie(0);
+
+    int T = 1;
+    // cin >> T;
+
+    while (T--)
+        solve();
+
+    return 0;
+}
+
+```
+
 # F - qc的盒子
 
 > 关键词：群论，等价转换
@@ -506,4 +708,124 @@ int main()
 
 首先我们注意到，交换两次操作等于不交换，形式化地，$S\circ S=I$。对于原来的操作序列 $S,R$，如果在它前面额外执行两次 $S$，最终结果是不变的，也就是说，我们可以把 $R \circ S$ 写成 $S \circ S \circ R \circ S$，而 $S \circ R$ 等价于第一种顺序，因此我们证明了，两种顺序最终得到的排列满足 $\boxed{P_{k+1}=S\circ P_k\circ S}$。
 
-由上式，我们对任意一个盒子 $i$，判断它在新方案中能不能得分。
+> [!TIP]
+>
+> 这个关系非常特殊：
+>
+>
+> - 右边的 $S$：将输入的盒子编号 $u,v$ 交换。
+> - 中间的 $P_k$：执行原来的整个排列。
+> - 左边的 $S$：将输出的球编号 $u,v$ 交换。
+
+虽然前面的操作会影响后面所有操作的结果，但是实际上有一个性质：它影响的是完整的排列，而不是排列的固定点数量及其经过重命名后的结构。也就是说，我们不去考虑每个球的运动轨迹，只关注某个标号的球能不能回到它原格。
+
+> [!IMPORTANT]
+>
+> 对于交换操作构成的循环序列，将第一步移动到最后，得到的新置换与原置换是共轭的。如果我们只关心固定点，那么只需交换对应的两个固定点标记。
+
+所以可以 $O(1)$ 计算交换带来的贡献。
+
+## Code
+
+```c++
+// Problem: qc的盒子
+// Contest: NowCoder
+// URL: https://ac.nowcoder.com/acm/contest/144371/F
+// Time: 2026-11-24 19:15:03
+#include <bits/stdc++.h>
+#include <cassert>
+using namespace std;
+
+#ifdef LOCAL
+#include "Debug.hpp"
+#else
+#define debug(...) ((void) 0)
+#endif
+
+#define endl '\n'
+#define all(x) (x).begin(), (x).end()
+#define eb emplace_back
+
+using ll = long long;
+using ld = long double;
+using ull = unsigned long long;
+using pii = pair<int, int>;
+using pdd = pair<double, double>;
+using pll = pair<long long, long long>;
+using i128 = __int128;
+
+const int dx[] = {-1, 0, 1, 0, -1, 1, 1, -1};
+const int dy[] = {0, 1, 0, -1, 1, 1, -1, -1};
+const int inf = 0x3f3f3f3f;
+const int N = 0;
+const ll INF = 4e18;
+
+mt19937 rnd(chrono::steady_clock::now().time_since_epoch().count());
+int rand(int l, int r)
+{
+    return uniform_int_distribution<int>(l, r)(rnd);
+}
+
+void solve()
+{
+    int n, m;
+    cin >> n >> m;
+
+    vector<ll> a(n + 1);
+    for (int i = 1; i <= n; i++)
+        cin >> a[i];
+
+    vector<pii> op(m + 1);
+    for (int i = 1, u, v; i <= m; i++)
+        cin >> u >> v, op[i] = {u, v};
+
+    vector<int> b(n + 1);
+    iota(all(b), 0);
+
+    for (int i = 1; i <= m; i++)
+    {
+        auto [u, v] = op[i];
+        swap(b[u], b[v]);
+    }
+
+    vector<ll> f(n + 1);
+    ll cur = 0;
+
+    for (int i = 1; i <= n; i++)
+    {
+        f[i] = (b[i] == i);
+        if (f[i])
+            cur += a[i];
+    }
+
+    ll res = cur;
+
+    for (int k = 1; k < m; k++)
+    {
+        auto [u, v] = op[k];
+
+        cur -= f[u] * a[u], cur -= f[v] * a[v];
+        swap(f[u], f[v]);
+        cur += f[u] * a[u], cur += f[v] * a[v];
+
+        res = max(res, cur);
+    }
+
+    cout << res << endl;
+}
+
+int main()
+{
+    ios::sync_with_stdio(0), cin.tie(0);
+
+    int T = 1;
+    // cin >> T;
+
+    while (T--)
+        solve();
+
+    return 0;
+}
+
+```
+
