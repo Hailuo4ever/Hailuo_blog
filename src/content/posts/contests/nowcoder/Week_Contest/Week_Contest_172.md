@@ -5,7 +5,7 @@ description: "Nowcoder Week Contest 172"
 image: https://img.hailuo4ever.com/cover/nowcoder.png
 tags: [算法题解, Nowcoder]
 category: "Algorithm"
-draft: true
+draft: false
 lang: ""
 ---
 
@@ -380,103 +380,6 @@ void solve()
     }
 
     cout << dp[n] << endl;
-}
-
-int main()
-{
-    ios::sync_with_stdio(0), cin.tie(0);
-
-    int T = 1;
-    // cin >> T;
-
-    while (T--)
-        solve();
-
-    return 0;
-}
-
-```
-
-# E old- qc分组
-
-> 关键词：枚举
-
-## 思路
-
-对于确定的 \(x\)，坐标为 \(a_i\) 的物品属于编号为 ${\left\lfloor \frac{a_i}{x}\right\rfloor}$ 的格子。因为每个格子最多放一个物品，所以这些物品所属的格子编号必须严格递增，我们考虑先把整个数组排序。现在考虑最后一个物品，因为存在 $n$ 个物品，而且每个格子最多放一个，所以最后一个物品的格子编号至少是 $n-1$，即 $\left\lfloor\frac{a_n}{x}\right\rfloor\ge n-1$，所以 $\boxed{x\le\left\lfloor\frac{a_n}{n-1}\right\rfloor}$。
-
-知道答案上界以后，我们直接从大到小暴力枚举 $x$，每次检查一下所有物品是否落在不同格子。由于排好序，只需要检查相邻物品的 $\left\lfloor\frac{a_i}{x}\right\rfloor\ne\left\lfloor\frac{a_{i-1}}{x}\right\rfloor$。如果所有相邻物品的格子编号都不同，就说明合法。
-
-## Code
-
-```c++
-// Problem: qc分组
-// Contest: NowCoder
-// URL: https://ac.nowcoder.com/acm/contest/144371/E
-// Time: 2026-11-24 18:44:55
-#include <bits/stdc++.h>
-#include <cassert>
-using namespace std;
-
-#ifdef LOCAL
-#include "Debug.hpp"
-#else
-#define debug(...) ((void) 0)
-#endif
-
-#define endl '\n'
-#define all(x) (x).begin(), (x).end()
-#define eb emplace_back
-
-using ll = long long;
-using ld = long double;
-using ull = unsigned long long;
-using pii = pair<int, int>;
-using pdd = pair<double, double>;
-using pll = pair<long long, long long>;
-using i128 = __int128;
-
-const int dx[] = {-1, 0, 1, 0, -1, 1, 1, -1};
-const int dy[] = {0, 1, 0, -1, 1, 1, -1, -1};
-const int inf = 0x3f3f3f3f;
-const int N = 0;
-const ll INF = 4e18;
-
-mt19937 rnd(chrono::steady_clock::now().time_since_epoch().count());
-int rand(int l, int r)
-{
-    return uniform_int_distribution<int>(l, r)(rnd);
-}
-
-void solve()
-{
-    int n;
-    cin >> n;
-
-    vector<int> a(n + 1);
-    for (int i = 1; i <= n; i++)
-        cin >> a[i];
-
-    sort(a.begin() + 1, a.end());
-
-    for (int x = a[n] / (n - 1); x > 0; x--)
-    {
-        bool fl = true;
-        for (int t = 0; t * x <= n; t++)
-        {
-            if (a[t] >= (t + 1) * x or a[t] < t * x)
-            {
-                fl = false;
-                break;
-            }
-        }
-
-        if (fl)
-        {
-            cout << x << endl;
-            return;
-        }
-    }
 }
 
 int main()
