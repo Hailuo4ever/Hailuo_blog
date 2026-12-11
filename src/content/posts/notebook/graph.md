@@ -1,6 +1,6 @@
 ---
 title: 图论 (Notebook)
-published: 2026-11-10
+published: 2026-12-7
 description: "Graph Theory"
 image: https://img.hailuo4ever.com/cover/notebook.png
 tags: [算法笔记, Notebook]
@@ -13,7 +13,9 @@ lang: ""
 
 分层图是一种建模技巧，它的核心思想是：**当到达同一个节点时，仅记录“当前位置”不够，还需要记录某种额外状态，就把一个节点拆成多个状态节点。（特殊操作会改变未来的决策能力，因此需要增加一维状态）**，然后再在扩展后的图上运行 Dijkstra、BFS 或 0-1 BFS。
 
-## 思路
+## 例题：洛谷 P4568
+
+### 思路
 
 假设原图中存在一条边 $u \to v$，边权为 $w$，对于每一层 $j$，我们都有两种选择。
 
@@ -24,32 +26,9 @@ lang: ""
 
 对于边 $u \to v$，边权为 $w$，转移为：
 
-不使用免费机会
-$$
-dist[v][j]
-=
-\min \left(dist[v][j],dist[u][j]+w\right)
-$$
-使用一次免费机会
+不使用免费机会：$dist[v][j]=\min \left(dist[v][j],dist[u][j]+w\right)$；
 
-当 $j < k$ 时：
-$$
-dist[v][j+1]
-=
-\min \left(dist[v][j+1],dist[u][j]\right)
-$$
-
-### 不同情况下的答案
-
-最多使用 $k$ 次：答案为：$\min_{0 \le j \le k} dist[t][j]$
-
-恰好使用 $k$ 次：答案为：$dist[t][k]$
-
-至少使用一次：答案为：$\min_{1 \le j \le k} dist[t][j]$
-
-## 例题
-
-[P4568 JLOI2011 飞行路线 - 洛谷](https://www.luogu.com.cn/problem/P4568)
+使用一次免费机会：当 $j < k$ 时：$dist[v][j+1]=\min \left(dist[v][j+1],dist[u][j]\right)$。
 
 ### Code
 
@@ -2168,5 +2147,131 @@ struct EBCC
 
 ```
 
-## 性质
+# Johnson 全源最短路
+
+Johnson 算法是一种用于求解**带负权边的有向图的全源最短路**的算法，要求图中不存在负权环。
+
+核心思想是，通过在虚拟原点上做一次 `SPFA` 对原图边权重新赋值，将所有边权转化成非负数，同时保持最短路径的相对关系，然后以每个点为起点跑 `Dijkstra`。
+
+## 思路
+
+我们首先不能简单的给所有边权直接加一个正数。因为不同路径所经过的边数不同，增加的权值也应当不同。
+
+因此我们需要找到一种修改方式，使得对于起点和终点相同的任意两条路径，它们增加的权值完全相同。
+
+我们为每个点 $u$ 定义一个权值 $h_u$，称为**势能（potential）**。对于原图中的一条边 $u\xrightarrow{w(u,v)}v$，我们修改其边权为 $\boxed{w'(u,v)=w(u,v)+h_u-h_v}$。
+
+> 这种修改方式，无论一条路径经过多少个点，无论中间经过哪些点，最终增加的权值都只与起点和终点有关。
+
+现在我们希望 $w'(u,v)=w(u,v)+h_u-h_v\geq 0$，移项可以得到 ${h_v\leq h_u+w(u,v)}$。这实际上是差分约束的标准形式，**如果想保证这个式子成立，就需要 $h_u$ 已经是某个源点到 $u$ 的最短路**。
+
+所以，我们**构造 $h_u$ 为某个源点到 $u$ 的最短路距离**。而由于原图中的点不一定能到达所有其他点，会导致不可达的点的 $h_u$ 为无穷大，因此**新建一个虚拟源点 $0$，向原图所有点连一条权值为 $0$ 的有向边**。
+
+`SPFA` 会在过程中判断有无负环。由于原路径不可达的点，重新给权值后仍然不可达，所以特判一下无穷大的还原操作。求出新图的最短路后记得还原，即 ${d_{s,t}=d'_{s,t}-h_s+h_t}$。
+
+## Code
+
+```c++
+void solve()
+{
+    int n, m;
+    cin >> n >> m;
+
+    vector<vector<pll>> g(n + 1);
+    for (int i = 1, u, v, w; i <= m; i++)
+        cin >> u >> v >> w, g[u].eb(v, w);
+
+    for (int i = 1; i <= n; i++)
+        g[0].eb(i, 0);
+
+    vector<ll> h(n + 1, INF);
+    h[0] = 0;
+
+    auto spfa = [&](void) -> bool
+    {
+        vector<int> cnt(n + 1), vis(n + 1);
+        queue<int> q;
+
+        q.push(0);
+
+        while (!q.empty())
+        {
+            auto u = q.front();
+            q.pop();
+
+            vis[u] = false;
+
+            for (const auto &[v, w]: g[u])
+            {
+                if (h[v] > h[u] + w)
+                {
+                    h[v] = h[u] + w, cnt[v] = cnt[u] + 1;
+                    if (cnt[v] >= n + 1)
+                        return false;
+
+                    if (!vis[v])
+                        vis[v] = true, q.push(v);
+                }
+            }
+        }
+
+        return true;
+    };
+
+    if (!spfa())
+    {
+        cout << -1 << endl;
+        return;
+    }
+
+    for (int u = 1; u <= n; u++)
+    {
+        for (auto &[v, w]: g[u])
+            w += h[u] - h[v];
+    }
+
+    auto dijkstra = [&](int st) -> vector<ll>
+    {
+        vector<ll> dis(n + 1, INF);
+        priority_queue<pll, vector<pll>, greater<pll>> pq;
+
+        pq.emplace(0, st), dis[st] = 0;
+
+        while (!pq.empty())
+        {
+            auto [d, u] = pq.top();
+            pq.pop();
+
+            if (d != dis[u])
+                continue;
+
+            for (auto [v, w]: g[u])
+            {
+                if (dis[v] > dis[u] + w)
+                    dis[v] = dis[u] + w, pq.emplace(dis[v], v);
+            }
+        }
+
+        for (int u = 1; u <= n; u++)
+        {
+            if (dis[u] != INF)
+                dis[u] += h[u] - h[st];
+        }
+
+        return dis;
+    };
+
+    for (int u = 1; u <= n; u++)
+    {
+        auto dis = dijkstra(u);
+
+        ll res = 0;
+        for (int v = 1; v <= n; v++)
+            res += v * (dis[v] == INF ? inf : dis[v]);
+
+        cout << res << endl;
+    }
+}
+
+```
 
