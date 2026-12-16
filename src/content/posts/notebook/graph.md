@@ -1,6 +1,6 @@
 ---
 title: 图论 (Notebook)
-published: 2026-12-7
+published: 2026-12-07
 description: "Graph Theory"
 image: https://img.hailuo4ever.com/cover/notebook.png
 tags: [算法笔记, Notebook]
