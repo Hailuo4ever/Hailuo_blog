@@ -1,6 +1,6 @@
 ---
 title: 图论 (Notebook)
-published: 2026-12-07
+published: 2026-12-17
 description: "Graph Theory"
 image: https://img.hailuo4ever.com/cover/notebook.png
 tags: [算法笔记, Notebook]
@@ -2349,3 +2349,106 @@ Ford-Fulkerson 存在一个问题：时间复杂度 $O(mF)$ 依赖于最大流�
 > [!NOTE]
 >
 > EK 不能保证在所有情况下都比 FF 更快，但真正能够保证的性质是：**随着不断增广，残量网络中从源点出发的最短距离不会减小**。这个性质使我们能够证明 EK 的增广次数具有一个与流量数值无关的上界。
+
+我们考虑如何实现。因为 DFS 可以通过回溯自动找出整条路径，但 BFS 不能，所以我们需要额外维护一些信息。
+
+定义 `pre[v]` 表示第一次访问到节点 $v$ 时，经过的那条残量边的编号。**记录边编号是因为，点与点之间可能有重边，所以记录边的信息是保证准确的**。
+
+定义 `f[v]` 表示从源点到 $v$ 的路径上的最小残余容量，注意源点的 `f[u]` 是正无穷。当 BFS 找到汇点后，`f[t]` 即为本次增广路的瓶颈容量。
+
+### 正确性证明
+
+一个结论是，**EK 算法在不断增广的过程中，所有节点与源点的最短距离都只会保持不变或者增加**。
+
+我们再考虑一个问题，假设某次增广中，边 $u\to v$ 成为了瓶颈边（剩余容量本轮减少到 $0$ 的边），那么这条边如果想再次拥有正残余容量，一定是有一次增广经过了它的反向边 $v\to u$。由于上面距离单调性的结论，${d'(u)\geq d(u)+2}$。任何可达节点在最短路中的距离最多为 $n-1$，因此一条残量边不可能无限次地饱和、恢复、再饱和。每次恢复时，其起点距离至少增加 2，所以每条残量边最多成为 $O(n)$ 次瓶颈边。
+
+总增广次数最多为 $O(nm)$，每次 BFS 增广通常需要 $O(m)$，总时间复杂度 $O(nm^2)$。
+
+### Code
+
+```c++
+// Problem: Luogu P3376 (EK)
+// Contest: Luogu
+// URL: https://www.luogu.com.cn/problem/P3376
+// Time: 2026-12-17 23:23:43
+
+struct Edge
+{
+    int to;
+    ll cap;
+};
+
+void solve()
+{
+    int n, m, s, t;
+    cin >> n >> m >> s >> t;
+
+    vector<Edge> e;
+    vector<vector<int>> g(n + 1);
+
+    auto addEdge = [&](int u, int v, int w) -> void
+    {
+        g[u].eb(e.size()), e.eb(v, w);
+        g[v].eb(e.size()), e.eb(u, 0);
+    };
+
+    for (int i = 1, u, v, w; i <= m; i++)
+        cin >> u >> v >> w, addEdge(u, v, w);
+
+    vector<ll> pre(n + 1, -1), f(n + 1);
+    auto bfs = [&](void) -> ll
+    {
+        queue<int> q;
+        q.push(s);
+
+        fill(begin(pre), end(pre), -1), fill(begin(f), end(f), 0);
+        f[s] = INF, pre[s] = -2;
+
+        while (!q.empty())
+        {
+            auto u = q.front();
+            q.pop();
+
+            if (u == t)
+                break;
+
+            for (auto id: g[u])
+            {
+                ll v = e[id].to, mx = e[id].cap;
+                if (pre[v] == -1 and mx > 0)
+                {
+                    pre[v] = id;
+                    f[v] = min(f[u], mx);
+                    q.push(v);
+                }
+            }
+        }
+        return f[t];
+    };
+
+    ll res = 0;
+    while (ll flow = bfs())
+    {
+        int ptr = t;
+        while (ptr != s)
+        {
+            e[pre[ptr]].cap -= flow;
+            e[pre[ptr] ^ 1].cap += flow;
+            ptr = e[pre[ptr] ^ 1].to;
+        }
+        res += flow;
+    }
+
+    cout << res << endl;
+}
+```
+
+## Dinic
+
+EK 的缺陷在于，每次 BFS 只会尝试增广一条路径，这样会使 BFS 的次数变得比较多。`Dinic` 对此进行了优化。他的思想是一次 BFS 不只服务于一条增广路，而是一批最短增广路。
+
+### 分层图
+
+`Dinic` 使用分层图来保证复杂度。在残量网络里从源点开始 BFS，定义 $dep[u]$ 表示从源点到 $u$ 经过的最小步数，并定义源点深度为 $0$。
+
+分层图可以看作是原残量网络的一个临时子图，需要保证每条边都必须从当前层走到下一层，因此在当前的分层图中只保留残量网络中的这些边。
