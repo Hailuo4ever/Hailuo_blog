@@ -1,6 +1,6 @@
 ---
 title: 图论 (Notebook)
-published: 2026-12-17
+published: 2026-12-19
 description: "Graph Theory"
 image: https://img.hailuo4ever.com/cover/notebook.png
 tags: [算法笔记, Notebook]
@@ -243,7 +243,7 @@ struct LCA
 
 
 
-# 强联通分量 (SCC)
+# 强联通分量（SCC）
 
 在有向图中，如果两个点 $u,v$ 满足 $u\to v$ 且 $v\to u$，那么他们是互相可达的。
 
@@ -2451,4 +2451,286 @@ EK 的缺陷在于，每次 BFS 只会尝试增广一条路径，这样会使 BF
 
 `Dinic` 使用分层图来保证复杂度。在残量网络里从源点开始 BFS，定义 $dep[u]$ 表示从源点到 $u$ 经过的最小步数，并定义源点深度为 $0$。
 
-分层图可以看作是原残量网络的一个临时子图，需要保证每条边都必须从当前层走到下一层，因此在当前的分层图中只保留残量网络中的这些边。
+分层图可以看作是**原残量网络的一个临时子图**，需要保证每条边都必须从当前层走到下一层，因此在当前的分层图中只保留残量网络中的这些边。形式化地，对于残量网络中的一条边 $u\to v$，需要同时满足 ${\begin{cases}r(u,v)>0\\\operatorname{dep}[v]=\operatorname{dep}[u]+1\end{cases}}$ 才能被保留。
+
+#### 分层图的性质
+
+1. 一定是一个有向无环图，因为每经过一条边深度严格 $+1$，不可能有环。
+2. **分层图中任意一条从源点到汇点的路径，都一定是当前残量网络中的最短增广路**。因为从第 0 层走到第 $k$ 层，恰好需要经过 $k$ 条边。
+3. 分层图上如果能走到汇点，一定包含了当前所有的最短增广路。因为最短增广路一定有 $\operatorname{dep}[v]=\operatorname{dep}[u]+1$，而分层图同时保证了这个性质。
+4. 在同一轮 BFS 分层下，所有合法边的剩余容量只会减少，不会增加。因为它的反向边不在分层图里。
+
+因此，`Dinic` 实际上通过 BFS 找到了所有最短增广路共有的层次结构。
+
+#### 分层图代码
+
+相比于 EK 为了找到一条增广路维护 `pre` 和 `f` ，`Dinic` 维护 `dep`，得到节点的层次关系。
+
+```c++
+auto bfs = [&]() -> bool
+{
+    fill(dep.begin(), dep.end(), -1);
+
+    queue<int> q;
+    q.push(s);
+    dep[s] = 0;
+
+    while (!q.empty())
+    {
+        int u = q.front();
+        q.pop();
+
+        for (auto id: g[u])
+        {
+            int v = e[id].to;
+
+            if (dep[v] != -1 || e[id].cap == 0)
+                continue;
+
+            dep[v] = dep[u] + 1;
+            q.push(v);
+        }
+    }
+
+    return dep[t] != -1;
+};
+```
+
+### 阻塞流
+
+建立分层图之后，我们的目标不再是只寻找一条增广路，而是尽可能利用当前分层图进行增广，直到分层图中不再存在从源点到汇点的可用路径。这样得到的这一批增广流称为**阻塞流**。
+
+我们第一次建立分层图以后，首先不断尝试增广，直到第一张分层图中的所有源点到汇点的路径都已经被流量饱和的边阻断。这些新增的流量构成了一个阻塞流。然后重新计算各点深度，建立新分层图再尝试增广，直到无法再建立分层图。
+
+> [!IMPORTANT]
+>
+> 注意阻塞流不等于当前分层图的最大流。因为不需要考虑求出每轮分层图的最大流，直接重新 BFS 就可以了。
+
+### 增广路的搜索与优化
+
+> [!IMPORTANT]
+>
+> 一般使用 DFS 进行。注意 `Dinic` 中的 DFS 不需要全局访问标记。因为首先分层图是个有向无环图，不可能重复访问到某条路径上的节点，其次不同的增广路径肯定可以共享某些中间节点。所以不需要标记。
+
+#### 朴素版
+
+朴素版仍然每次只在分层图上找一条增广路，外层 `while` 不断找分层图，内层 `while` 不断在分层图上增广，直到当前分层图所有源汇路径都被阻断。
+
+```c++
+auto dfs = [&](auto &&self, int u, ll flow) -> ll
+{
+    if (u == t)
+        return flow;
+
+    for (auto id: g[u])
+    {
+        int v = e[id].to;
+
+        if (dep[v] != dep[u] + 1 || e[id].cap == 0) // 不满足分层图性质或没有容量
+            continue;
+
+        ll res = self(self, v, min(flow, e[id].cap));
+
+        if (res > 0)
+        {
+            e[id].cap -= res;
+            e[id ^ 1].cap += res;
+            return res;
+        }
+    }
+
+    return 0;
+};
+
+ll ans = 0;
+
+while (bfs()) // 不断找分层图
+{
+    while (ll flow = dfs(dfs, s, INF)) // 不断增广
+        ans += flow;
+}
+```
+
+#### 当前弧优化
+
+在朴素实现中，我们每次来到节点 $u$，都会执行 `for (auto id: g[u])`，也就是从邻接表的第一条边开始枚举。这样的效率是比较低的。
+
+考虑如果我们已经确定了前面有几条边无法再向汇点输送流量，就可以把这些边跳过。实际上是存在这样一个单调性：在固定的分层图中，已经无法增广的边，以后也无法增广。因为正向边的残余容量如果想增加，只能走反向边，而反向边不存在当前的分层图里。
+
+因此对于每个 $u$，我们记录一下当前枚举到的位置 `cur[u]`。遍历时取下标的引用即可。
+
+```c++
+for (int &i = cur[u]; i < (int) g[u].size(); i++)
+{
+    int id = g[u][i];
+}
+```
+
+**注意，当前弧只在本轮的分层图内有效**，每次 BFS 开始时记得重置。
+
+#### 多路增广
+
+我们可以让一次 DFS 调用尝试通过多个出边输送流量。
+
+定义 `dfs(self, u, flow)`，其中 $u$ 表示当前所在节点，$flow$ 表示允许从当前节点继续向汇点输送的最大流量。`dfs` 的返回值定义为本次调用实际成功送达汇点的总流量。在外部定义一个 `res` 表示当前 `dfs` 调用中，已经成功输送的总流量。那么我们还可以继续输送的流量即为 `flow - res`。
+
+所以对子节点递归时，传入的流量应该是 `ll f = self(self, v, min(flow - res, e[id].cap));`。表示**既不能超过当前边的残余容量，也不能超过剩余的流量预算**。如果当前节点向汇点输送的流量已经到了 `flow`，说明当前节点已经没有流量额度了，就停下搜索。
+
+#### Code
+
+```c++
+auto dfs = [&](auto &&self, int u, ll flow) -> ll
+{
+    if (u == t)
+        return flow;
+
+    ll res = 0;
+
+    for (int &i = cur[u]; i < (int) g[u].size(); i++) // 当前弧
+    {
+        int id = g[u][i];
+        int v = e[id].to;
+
+        if (dep[v] != dep[u] + 1 || e[id].cap == 0)
+            continue;
+
+        ll f = self(self, v, min(flow - res, e[id].cap)); // 多路增广
+
+        e[id].cap -= f;
+        e[id ^ 1].cap += f;
+
+        res += f;
+
+        if (res == flow)
+            return res;
+    }
+
+    return res;
+};
+```
+
+### 正确性证明
+
+EK 中有一个性质是，对于每次增广，节点到源点的最短距离单调不减。
+
+`Dinic` 有一个更强的性质是：**每求完一个阻塞流，下一次 BFS 中汇点的最短距离一定严格增加，或者汇点变得不可达**。
+
+假设当前分层图中汇点的深度为 $k$，那么所有长度为 $k$ 的增广路都属于当前分层图。求出阻塞流后，这些路径全部被阻断，因此在下一轮 BFS 里，源点到汇点如果可达的话，最短简单路径的长度严格增大，而这个长度最大只有 $n-1$，因此 `Dinic` 最多成功增广 $O(n)$ 次。
+
+对于同一张分层图，跳过无用边产生的开销为 $O(m)$，一次增广的开销最多 $O(n)$，因此一张分层图求阻塞流的时间复杂度为 $O(nm)$。
+
+由于最多成功增广 $O(n)$ 次，因此总时间复杂度为 $O(n^2m)$。
+
+### 结构体模板
+
+```c++
+struct Dinic
+{
+    struct Edge
+    {
+        int v;
+        ll cap;
+    };
+
+    int n;
+    vector<vector<int>> g;
+    vector<Edge> e;
+    vector<int> dep, cur;
+
+    Dinic(int n)
+    {
+        this->n = n;
+        g.resize(n + 1);
+        dep.resize(n + 1);
+        cur.resize(n + 1);
+    }
+
+    void addEdge(int u, int v, ll cap)
+    {
+        g[u].emplace_back(e.size());
+        e.emplace_back(v, cap);
+
+        g[v].emplace_back(e.size());
+        e.emplace_back(u, 0);
+    }
+
+    bool bfs(int s, int t)
+    {
+        fill(dep.begin(), dep.end(), -1);
+
+        queue<int> q;
+        q.emplace(s);
+        dep[s] = 0;
+
+        while (q.size())
+        {
+            int u = q.front();
+            q.pop();
+
+            if (u == t)
+                return true;
+
+            for (auto id: g[u])
+            {
+                auto [v, cap] = e[id];
+
+                if (cap > 0 && dep[v] == -1)
+                {
+                    dep[v] = dep[u] + 1;
+                    q.emplace(v);
+                }
+            }
+        }
+
+        return dep[t] != -1;
+    }
+
+    ll dfs(int u, int t, ll flow)
+    {
+        if (u == t)
+            return flow;
+
+        ll res = 0;
+
+        for (int &i = cur[u]; i < (int) g[u].size(); i++)
+        {
+            int id = g[u][i];
+
+            auto &[v, cap] = e[id];
+            if (cap > 0 && dep[v] == dep[u] + 1)
+            {
+                ll x = dfs(v, t, min(flow - res, cap));
+
+                cap -= x;
+                e[id ^ 1].cap += x;
+                res += x;
+
+                if (res == flow)
+                    return res;
+            }
+        }
+
+        return res;
+    }
+
+    ll maxflow(int s, int t)
+    {
+        if (s == t)
+            return 0;
+
+        ll res = 0;
+
+        while (bfs(s, t))
+        {
+            fill(cur.begin(), cur.end(), 0);
+
+            while (ll x = dfs(s, t, INF))
+                res += x;
+        }
+
+        return res;
+    }
+};
+
+```
+

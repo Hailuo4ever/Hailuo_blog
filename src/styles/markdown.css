@@ -107,6 +107,46 @@
     }
   }
 
+  /* 无序任务用复选框替代圆点，有序任务保留编号。 */
+  ul > .task-list-item {
+    list-style-type: none;
+  }
+
+  ol > .task-list-item {
+    padding-inline-start: 1.875em;
+  }
+
+  .task-list-item > input[type="checkbox"]:first-child,
+  .task-list-item > p:first-child > input[type="checkbox"]:first-child {
+    width: 1em;
+    height: 1em;
+    margin-inline: -1.5em 0.25em;
+    vertical-align: -0.125em;
+
+    /* 原生禁用态在暗色背景上很淡，高对比度模式保留系统控件。 */
+    @media (forced-colors: none) {
+      appearance: none;
+      display: inline-grid;
+      place-content: center;
+      border: 1px solid var(--btn-content);
+      border-radius: 0.2em;
+      opacity: 1;
+
+      &:checked {
+        background: var(--btn-content);
+      }
+
+      &:checked::before {
+        content: "";
+        width: 0.35em;
+        height: 0.65em;
+        border: solid var(--card-bg);
+        border-width: 0 2px 2px 0;
+        transform: translateY(-0.06em) rotate(45deg);
+      }
+    }
+  }
+
   blockquote {
     @apply not-italic border-transparent relative;
     font-weight: inherit;
