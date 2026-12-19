@@ -2648,10 +2648,10 @@ struct Dinic
     void addEdge(int u, int v, ll cap)
     {
         g[u].emplace_back(e.size());
-        e.emplace_back(v, cap);
+        e.emplace_back(Edge{v, cap});
 
         g[v].emplace_back(e.size());
-        e.emplace_back(u, 0);
+        e.emplace_back(Edge{u, 0});
     }
 
     bool bfs(int s, int t)
