@@ -97,6 +97,10 @@ export async function passwordGate(request, env, next) {
 		url.protocol = "https:";
 		return lockedResponse(request, 303, null, { Location: url.href });
 	}
+	// Only an explicit false makes the site public. Missing or invalid values keep it locked.
+	if (env.BLOG_PASSWORD_ENABLED === "false" || env.BLOG_PASSWORD_ENABLED === false) {
+		return next();
+	}
 	if (!env.BLOG_PASSWORD || !env.BLOG_SESSION_SECRET) {
 		return lockedResponse(request, 503, "博客访问密码尚未配置，请稍后再试。");
 	}
