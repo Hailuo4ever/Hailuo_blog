@@ -205,8 +205,9 @@ const logoVariants = await Promise.all(
                     client:load
                 />
                 {musicPlayerConfig.showInNavbar && (
-                    <button aria-label={i18n(I18nKey.music)} aria-controls="music-nav-panel" aria-expanded="false" class="btn-plain scale-animation rounded-lg h-9 w-9 md:h-11 md:w-11 active:scale-90" id="music-player-switch">
+                    <button aria-label={i18n(I18nKey.music)} aria-controls="music-nav-panel" aria-expanded="false" class="btn-plain scale-animation rounded-lg h-9 w-9 md:h-11 md:w-11 active:scale-90 relative" id="music-player-switch">
                         <Icon name="material-symbols:music-note-rounded" class="text-[1.25rem]"></Icon>
+                        <span class="music-playing-dot hidden absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-(--primary) animate-pulse" aria-hidden="true"></span>
                     </button>
                 )}
                 {backgroundWallpaper.playerEnable && backgroundWallpaper.mode !== "none" && (
@@ -234,7 +235,7 @@ const logoVariants = await Promise.all(
             </div>
         </div>
         {musicPlayerConfig.showInNavbar && (
-            <div id="music-nav-panel" class="float-panel float-panel-closed absolute transition-all right-16 p-2 pt-4.5 w-80 z-50" data-floating-panel data-floating-panel-trigger="music-player-switch" inert aria-hidden="true">
+            <div id="music-nav-panel" class="float-panel float-panel-closed absolute transition-all right-4 md:right-16 p-3 w-[min(20rem,calc(100vw-2rem))] z-50" data-floating-panel data-floating-panel-trigger="music-player-switch" inert aria-hidden="true">
                 <MusicPlayer />
             </div>
         )}
@@ -272,6 +273,19 @@ function loadButtonScript() {
                 musicPanel.classList.toggle("float-panel-closed");
             }
         };
+        const syncMusicBtnState = (playing: boolean) => {
+            musicBtn!.classList.toggle("text-(--primary)", playing);
+            const dot = musicBtn!.querySelector(".music-playing-dot");
+            if (dot) dot.classList.toggle("hidden", !playing);
+        };
+        window.addEventListener("fm:play-state", (e) => {
+            const detail = (e as CustomEvent).detail;
+            syncMusicBtnState(Boolean(detail?.isPlaying));
+        });
+        const musicMgr = (window as unknown as { __fireflyMusic?: { getState?: () => { isPlaying?: boolean } } }).__fireflyMusic;
+        if (musicMgr?.getState) {
+            syncMusicBtnState(Boolean(musicMgr.getState().isPlaying));
+        }
     }
 
     // 背景视频播放器控制按钮

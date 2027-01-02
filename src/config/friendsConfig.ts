@@ -14,6 +14,11 @@ export const friendsPageConfig: FriendsPageConfig = {
 	// 友链标题下方描述文字跳转的仓库 PR 链接
 	prUrl: "https://github.com/Hailuo4ever/Hailuo_blog/pulls",
 
+	// 友链填写指南链接（显示在欢迎语旁边）
+	guideUrl:
+		"https://github.com/Hailuo4ever/Hailuo_blog/blob/master/friends/README.md",
+	guideText: "填写指南",
+
 	// 是否显示底部自定义内容（friends.mdx 中的内容）
 	showCustomContent: false,
 

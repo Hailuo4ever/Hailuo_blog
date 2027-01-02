@@ -1,24 +1,19 @@
 import assert from "node:assert/strict";
-import test from "node:test";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import test from "node:test";
 import { createMarkdownProcessor } from "@astrojs/markdown-remark";
+import rehypeKatex from "rehype-katex";
 import remarkMath from "remark-math";
 import { remarkLatexInline } from "../src/plugins/remark-latex-inline.js";
-import rehypeKatex from "rehype-katex";
 import "katex/dist/contrib/mhchem.mjs";
-import remarkDirective from "remark-directive";
-import rehypeComponents from "rehype-components";
 import rehypeSlug from "rehype-slug";
+import remarkDirective from "remark-directive";
 import { parseDirectiveNode } from "../src/plugins/remark-directive-rehype.js";
-import { MusicPlayerComponent } from "../src/plugins/rehype-component-music-player.mjs";
 
 const processor = await createMarkdownProcessor({
 	remarkPlugins: [remarkDirective, parseDirectiveNode],
-	rehypePlugins: [
-		rehypeSlug,
-		[rehypeComponents, { components: { music: MusicPlayerComponent } }],
-	],
+	rehypePlugins: [rehypeSlug],
 });
 
 const latexProcessor = await createMarkdownProcessor({
@@ -27,7 +22,8 @@ const latexProcessor = await createMarkdownProcessor({
 });
 
 test("LaTeX parentheses render inline, preserving TeX commands and Markdown context", async () => {
-	const result = await latexProcessor.render(String.raw`中文 \(n\)，**\(a_1^2\)** 和 \(\frac{n}{2}\)。
+	const result =
+		await latexProcessor.render(String.raw`中文 \(n\)，**\(a_1^2\)** 和 \(\frac{n}{2}\)。
 
 | formula |
 | --- |
@@ -95,7 +91,8 @@ test("math renderer, stylesheet and mhchem use the same KaTeX instance", async (
 		remarkPlugins: [remarkMath, remarkLatexInline],
 		rehypePlugins: [rehypeKatex],
 	});
-	const result = await mathProcessor.render(String.raw`$a_0, a_{31}, 2^{i+1}, b_{L-1}$
+	const result =
+		await mathProcessor.render(String.raw`$a_0, a_{31}, 2^{i+1}, b_{L-1}$
 
 $$
 \sum_{i=0}^{31}a_i2^i=\frac{n}{2}
@@ -111,29 +108,4 @@ test("keeps literal colon text and the original article heading anchor", async (
 	const result = await processor.render("# A - 16:9");
 	assert.match(result.code, /id="a---169"/);
 	assert.match(result.code, /A - 16:9/);
-});
-test("legacy music directives retain native audio, cover and format sources", async () => {
-	const result = await processor.render(
-		':::music{title="Song" artist="Artist" cover="https://example.com/cover.png" mp3="https://example.com/song.mp3" flac="https://example.com/song.flac"}\n:::',
-	);
-	assert.match(result.code, /<audio[^>]*controls/);
-	assert.match(result.code, /audio\/mpeg/);
-	assert.match(result.code, /audio\/flac/);
-	assert.match(result.code, /cover\.png/);
-	assert.match(result.code, /preload="none"/);
-});
-
-test("single-line article music supports local files without a cover or artist", async () => {
-	const { code } = await processor.render('::music{title="Song" src="/music/track.ogg"}');
-	assert.match(code, /<article-music\b/);
-	assert.match(code, /<audio[^>]*controls[^>]*preload="none"/);
-	assert.match(code, /<source src="\/music\/track\.ogg">/);
-	assert.match(code, /<button[^>]*hidden/);
-	assert.doesNotMatch(code, /<img|track-artist|autoplay/);
-});
-
-test("missing music sources display the authoring hint without an empty player", async () => {
-	const { code } = await processor.render('::music{title="Song" src=" "}');
-	assert.match(code, /音频地址未配置/);
-	assert.doesNotMatch(code, /<article-music|<audio/);
 });

@@ -23,9 +23,9 @@ const widgetId =
 <div class="flex items-center gap-2 mb-2 px-1">
     <!-- Circular Cover -->
     <div class="relative shrink-0 w-14 h-14 group">
-            <div class="w-full h-full rounded-full overflow-hidden shadow-lg border-2 border-white dark:border-neutral-700 relative z-10 bg-(--primary)/10 flex items-center justify-center">
-            <Icon name="material-symbols:music-note-rounded" class="text-2xl text-(--primary) opacity-40 absolute" aria-hidden="true" />
-            <img class="music-cover w-full h-full object-cover animate-spin-slow relative z-10 opacity-0 transition-opacity duration-300" src="" alt={i18n(I18nKey.musicCover)} style="animation-play-state: paused;" />
+            <div class="music-disc w-full h-full rounded-full overflow-hidden shadow-lg border-2 border-white dark:border-neutral-700 relative z-10 bg-(--primary)/10 flex items-center justify-center animate-spin-slow" style="animation-play-state: paused;">
+            <Icon name="material-symbols:music-note-rounded" class="music-disc-icon text-2xl text-(--primary) opacity-70 absolute transition-opacity duration-300" aria-hidden="true" />
+            <img class="music-cover w-full h-full object-cover relative z-10 opacity-0 transition-opacity duration-300" alt={i18n(I18nKey.musicCover)} />
             </div>
     </div>
 
@@ -65,7 +65,7 @@ const widgetId =
                     <Icon name="material-symbols:volume-off-rounded" class="icon-vol-mute text-lg hidden" aria-hidden="true" />
                 </button>
                 <div class="w-16 transition-all duration-300 ease-out flex items-center">
-                    <div class="vol-container h-1 w-16 bg-neutral-300/50 dark:bg-neutral-500/40 rounded-full cursor-pointer relative ml-1" role="slider" aria-label={i18n(I18nKey.musicVolume)} aria-valuemin="0" aria-valuemax="100" aria-valuenow="70">
+                    <div class="vol-container h-1 w-16 bg-neutral-300/50 dark:bg-neutral-500/40 rounded-full cursor-pointer touch-none relative ml-1" role="slider" aria-label={i18n(I18nKey.musicVolume)} aria-valuemin="0" aria-valuemax="100" aria-valuenow="70">
                         <div class="vol-bar absolute left-0 top-0 h-full bg-(--primary) rounded-full w-[70%]"></div>
                     </div>
                 </div>

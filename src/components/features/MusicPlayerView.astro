@@ -33,8 +33,9 @@ const viewConfigStr = JSON.stringify({
 <!-- 播放列表条目模板：所有 widget 共用一份 -->
 <template id="playlist-item-template">
 <div class="playlist-item flex items-center gap-3 p-2 rounded-lg cursor-pointer hover:bg-neutral-50 dark:hover:bg-white/5 transition-colors group">
-    <div class="w-8 h-8 rounded-md overflow-hidden shrink-0 relative bg-neutral-200 dark:bg-neutral-700">
-        <img src="" class="item-cover w-full h-full object-cover" loading="lazy" alt="" />
+    <div class="w-8 h-8 rounded-md overflow-hidden shrink-0 relative bg-neutral-200/80 dark:bg-neutral-700/80 flex items-center justify-center">
+        <svg class="item-fallback-icon w-4 h-4 text-neutral-400 dark:text-neutral-500" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+        <img class="item-cover w-full h-full object-cover hidden" loading="lazy" alt="" />
         <!-- Active Indicator overlay with animated equalizer / play icon -->
         <div class="item-active-overlay absolute inset-0 bg-(--primary)/20 hidden items-center justify-center">
             <div class="eq-bars flex items-end gap-[2px] h-3.5">
@@ -64,6 +65,13 @@ const viewConfigStr = JSON.stringify({
         if (initScheduled) return;
         initScheduled = true;
 
+        // 本地/直链模式不发起网络请求，直接同步初始化，消除首屏转圈延迟
+        var state = mgr.getState();
+        if (state && state.config && state.config.mode === 'local') {
+            mgr.init();
+            return;
+        }
+
         var fired = false;
         function go() {
             if (fired) return;
@@ -88,6 +96,7 @@ const viewConfigStr = JSON.stringify({
         var ui = {
             widget: widget,
             loading: widget.querySelector('.music-loading'),
+            disc: widget.querySelector('.music-disc'),
             cover: widget.querySelector('.music-cover'),
             title: widget.querySelector('.music-title'),
             artist: widget.querySelector('.music-artist'),
@@ -157,11 +166,16 @@ const viewConfigStr = JSON.stringify({
 
         function updatePlayStateUI(isPlaying) {
             if (isPlaying) {
+                var current = mgr.getState().track;
+                if (current && ui.title.innerText !== current.name) {
+                    ui.title.innerText = current.name;
+                    ui.title.title = current.name;
+                }
                 ui.btnPlay.classList.add('bg-(--primary)', 'text-white', 'hover:brightness-110');
                 ui.btnPlay.classList.remove('bg-(--btn-regular-bg)', 'hover:bg-(--btn-regular-bg-hover)', 'active:bg-(--btn-regular-bg-active)', 'text-(--primary)');
                 ui.iconPlay.classList.add('hidden');
                 ui.iconPause.classList.remove('hidden');
-                ui.cover.style.animationPlayState = 'running';
+                if (ui.disc) ui.disc.style.animationPlayState = 'running';
                 ui.btnPlay.setAttribute('aria-label', cfg.i18n.pause);
                 ui.btnPlay.title = cfg.i18n.pause;
             } else {
@@ -169,7 +183,7 @@ const viewConfigStr = JSON.stringify({
                 ui.btnPlay.classList.add('bg-(--btn-regular-bg)', 'hover:bg-(--btn-regular-bg-hover)', 'active:bg-(--btn-regular-bg-active)', 'text-(--primary)');
                 ui.iconPlay.classList.remove('hidden');
                 ui.iconPause.classList.add('hidden');
-                ui.cover.style.animationPlayState = 'paused';
+                if (ui.disc) ui.disc.style.animationPlayState = 'paused';
                 ui.btnPlay.setAttribute('aria-label', cfg.i18n.play);
                 ui.btnPlay.title = cfg.i18n.play;
             }
@@ -235,16 +249,18 @@ const viewConfigStr = JSON.stringify({
                 ui.cover.src = track.pic;
                 ui.cover.alt = track.name + ' - ' + track.artist;
             } else {
-                ui.cover.src = '';
+                ui.cover.removeAttribute('src');
                 ui.cover.classList.add('opacity-0');
                 ui.cover.alt = cfg.i18n.noCover;
             }
 
-            // Reset cover rotation
-            ui.cover.classList.remove('animate-spin-slow');
-            void ui.cover.offsetWidth;
-            ui.cover.classList.add('animate-spin-slow');
-            ui.cover.style.animationPlayState = 'paused';
+            // Reset disc rotation
+            if (ui.disc) {
+                ui.disc.classList.remove('animate-spin-slow');
+                void ui.disc.offsetWidth;
+                ui.disc.classList.add('animate-spin-slow');
+                ui.disc.style.animationPlayState = mgr.getState().isPlaying ? 'running' : 'paused';
+            }
 
             // Reset progress
             ui.progressBar.style.width = '0%';
@@ -293,11 +309,16 @@ const viewConfigStr = JSON.stringify({
             var clone = ui.itemTemplate.content.cloneNode(true);
             var itemEl = clone.querySelector('.playlist-item');
             var img = clone.querySelector('.item-cover');
+            var fallbackIcon = clone.querySelector('.item-fallback-icon');
             var title = clone.querySelector('.item-title');
             var artist = clone.querySelector('.item-artist');
 
-            img.src = track.pic || '';
-            img.alt = track.name + ' - ' + track.artist;
+            if (track.pic) {
+                img.src = track.pic;
+                img.alt = track.name + ' - ' + track.artist;
+                img.classList.remove('hidden');
+                if (fallbackIcon) fallbackIcon.classList.add('hidden');
+            }
             title.innerText = track.name;
             artist.innerText = track.artist;
 
@@ -485,8 +506,8 @@ const viewConfigStr = JSON.stringify({
             var s = mgr.getState();
             if (!s.initialized) return;
 
-            // Loading off
-            setLoading(false);
+            // Loading state
+            setLoading(!!s.isLoading);
 
             if (s.playlist.length === 0) {
                 ui.title.innerText = s.error || cfg.i18n.noSongs;
@@ -516,8 +537,8 @@ const viewConfigStr = JSON.stringify({
             if (s.track && s.track.pic && ui.cover.src && ui.cover.complete && ui.cover.naturalWidth > 0) {
                 ui.cover.classList.remove('opacity-0');
             }
-            // Update cover animation state to match play state
-            ui.cover.style.animationPlayState = s.isPlaying ? 'running' : 'paused';
+            // Update disc animation state to match play state
+            if (ui.disc) ui.disc.style.animationPlayState = s.isPlaying ? 'running' : 'paused';
         }
 
         // ── Event listeners (fm:* from manager) ──────────────────
@@ -532,12 +553,17 @@ const viewConfigStr = JSON.stringify({
             var d = e.detail;
             setLoading(false);
             if (d.playlist.length > 0) {
-                renderPlaylist(d.playlist, 0);
+                var initIdx = typeof d.currentIndex === 'number' ? d.currentIndex : 0;
+                renderPlaylist(d.playlist, initIdx);
                 updateModeUI(d.playMode);
                 updateVolumeUI(d.volume, d.isMuted);
             } else {
                 ui.title.innerText = cfg.i18n.noSongs;
             }
+        });
+
+        on('fm:loading', function (e) {
+            setLoading(!!e.detail.loading);
         });
 
         on('fm:track', function (e) {
@@ -586,18 +612,43 @@ const viewConfigStr = JSON.stringify({
         ui.btnRepeat.addEventListener('click', function () { mgr.cyclePlayMode(); });
         ui.btnMute.addEventListener('click', function () { mgr.toggleMute(); });
 
-        ui.volContainer.addEventListener('click', function (e) {
-            var rect = ui.volContainer.getBoundingClientRect();
-            var x = e.clientX - rect.left;
-            var val = Math.max(0, Math.min(1, x / rect.width));
-            mgr.setVolume(val);
+        // ── Slider drag helper (pointer events for mouse & touch) ─
+        function bindDragSlider(el, onRatio) {
+            var dragging = false;
+            function applyFromEvent(e) {
+                var rect = el.getBoundingClientRect();
+                if (rect.width <= 0) return;
+                var ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                onRatio(ratio);
+            }
+            el.addEventListener('pointerdown', function (e) {
+                dragging = true;
+                if (el.setPointerCapture) {
+                    try { el.setPointerCapture(e.pointerId); } catch (_err) {}
+                }
+                applyFromEvent(e);
+            });
+            el.addEventListener('pointermove', function (e) {
+                if (!dragging) return;
+                applyFromEvent(e);
+            });
+            function endDrag(e) {
+                if (!dragging) return;
+                dragging = false;
+                if (el.releasePointerCapture) {
+                    try { el.releasePointerCapture(e.pointerId); } catch (_err) {}
+                }
+            }
+            el.addEventListener('pointerup', endDrag);
+            el.addEventListener('pointercancel', endDrag);
+        }
+
+        bindDragSlider(ui.volContainer, function (ratio) {
+            mgr.setVolume(ratio);
         });
 
-        ui.progressContainer.addEventListener('click', function (e) {
-            var rect = ui.progressContainer.getBoundingClientRect();
-            var clickX = e.clientX - rect.left;
-            var percent = Math.min(Math.max(clickX / rect.width, 0), 1);
-            mgr.seek(percent);
+        bindDragSlider(ui.progressContainer, function (ratio) {
+            mgr.seek(ratio);
         });
 
         // ── Drawer logic (local state) ───────────────────────────
@@ -734,8 +785,10 @@ const viewConfigStr = JSON.stringify({
             // Manager already initialized (late mount) – sync all UI
             syncAll();
         } else {
-            // First widget to mount – show loading and trigger init
-            setLoading(true);
+            // First widget to mount – only show loading if async fetch needed
+            if (!currentState.config || currentState.config.mode !== 'local') {
+                setLoading(true);
+            }
             scheduleInit();
         }
     }

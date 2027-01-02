@@ -37,7 +37,6 @@ import {
 import oblivion from "./src/config/themes/oblivion.mjs";
 import I18nKey from "./src/i18n/i18nKey";
 import { i18n } from "./src/i18n/translation";
-import { MusicPlayerComponent } from "./src/plugins/rehype-component-music-player.mjs";
 import { GithubCardComponent } from "./src/plugins/rehype-component-github-card.mjs";
 import { rehypeDiagramPanZoom } from "./src/plugins/rehype-diagram-panzoom.mjs";
 import rehypeEmailProtection from "./src/plugins/rehype-email-protection.mjs";
@@ -349,7 +348,6 @@ export default defineConfig({
 					{
 						components: {
 							github: GithubCardComponent,
- music: MusicPlayerComponent,
 						},
 					},
 				],
