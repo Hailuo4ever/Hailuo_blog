@@ -1,10 +1,10 @@
-name: Build, Check, and Deploy
+name: Build and package blog
 
 on:
   push:
-    branches: [ master, main ] # Adjust branches as needed
+    branches: [ master, main ]
   pull_request:
-    branches: [ master, main ] # Adjust branches as needed
+    branches: [ master, main ]
   workflow_dispatch:
 
 concurrency:
@@ -28,7 +28,9 @@ jobs:
           node-version: ${{ matrix.node }} # Use LTS
 
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
@@ -62,12 +64,21 @@ jobs:
       - name: Test friend links validation
         run: pnpm run test:friends
 
+      - name: Test blog artifact packaging
+        run: python3 -B -m unittest discover -s .github/scripts
+
+      - name: Test ECS deployment
+        run: python3 -B -m unittest discover -s deploy/ecs/autodeploy/tests
+
   build:
+    needs: check
     strategy:
       matrix:
         node: [ 24 ]
     runs-on: ubuntu-latest
-    name: Astro Build for Node.js ${{ matrix.node }} # Corrected job name
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+    name: Astro Build for Node.js ${{ matrix.node }}
     steps:
       - name: Setup Node.js
         uses: actions/setup-node@cdca7365b2dadb8aad0a33bc7601856ffabcc48e # v4.3.0
@@ -75,7 +86,9 @@ jobs:
           node-version: ${{ matrix.node }}
 
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
@@ -94,52 +107,33 @@ jobs:
       - name: Verify rendered problem extraction
         run: pnpm test:search-index
 
-  deploy:
-    runs-on: ubuntu-latest
-    name: Deploy to Cloudflare
-    needs: [check, build]
-    if: github.event_name != 'pull_request'
+      - name: Stage verified blog and resource list
+        run: python3 -B .github/scripts/stage_blog.py "$RUNNER_TEMP/hailuo-blog"
+
+      - name: Upload blog for ECS
+        id: upload
+        if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hailuo-blog-${{ github.sha }}
+          path: ${{ runner.temp }}/hailuo-blog
+          if-no-files-found: error
+          retention-days: 14
+
+  verify:
+    needs: build
+    if: github.repository == 'Hailuo4ever/Hailuo_blog' && github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
     steps:
-      - name: Setup Node.js
-        uses: actions/setup-node@cdca7365b2dadb8aad0a33bc7601856ffabcc48e # v4.3.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 24
-
-      - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
-        with:
-          run_install: false
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Resolve Cloudflare credentials
-        id: cloudflare_credentials
+          persist-credentials: false
+      - name: Download and verify the published ZIP with the ECS client
         env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: |
-          if [ -n "$CLOUDFLARE_ACCOUNT_ID" ] && [ -n "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "available=false" >> "$GITHUB_OUTPUT"
-            {
-              echo "### Cloudflare deploy skipped"
-              echo ""
-              echo "Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN repository secrets to deploy this Worker from GitHub Actions."
-            } >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-      - name: Build site
-        if: steps.cloudflare_credentials.outputs.available == 'true'
-        run: pnpm run build
-
-      - name: Deploy Worker
-        if: steps.cloudflare_credentials.outputs.available == 'true'
-        run: pnpm exec wrangler deploy
-        env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+        run: python3 -B .github/scripts/verify_upload.py

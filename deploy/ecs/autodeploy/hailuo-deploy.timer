@@ -1,0 +1,11 @@
+[Unit]
+Description=Check for new Hailuo site builds every two minutes
+
+[Timer]
+OnBootSec=90s
+OnUnitInactiveSec=2min
+AccuracySec=5s
+Unit=hailuo-deploy.service
+
+[Install]
+WantedBy=timers.target
