@@ -1,37 +1,27 @@
-## Type of change
+## 友链提交说明
 
-- [ ] Bug fix (a non-breaking change that fixes an issue)
-- [ ] New feature (a non-breaking change that adds functionality)
-- [ ] Breaking change (fix or feature that would cause existing functionality to not work as expected)
-- [ ] Other (please describe):
+如果你是来提交或更新友链的，欢迎！请参考 [`friends/README.md`](https://github.com/Hailuo4ever/Hailuo_blog/blob/master/friends/README.md) 在 `friends/` 目录下新增或修改你自己的 `.json` 文件。
 
-## Checklist
+### 友链格式示例
 
-- [ ] I have read the [**CONTRIBUTING**](https://github.com/saicaca/fuwari/blob/main/CONTRIBUTING.md) document.
-- [ ] I have checked to ensure that this Pull Request is not for personal changes.
-- [ ] I have performed a self-review of my own code.
-- [ ] My changes generate no new warnings.
+```json
+{
+  "name": "你的昵称",
+  "url": "https://example.com/",
+  "avatar": "https://img.example.com/avatar.png"
+}
+```
 
-## Related Issue
+> `name`（昵称）和 `url`（链接）为必填项；`avatar`（头像图床链接）为非必填项，可省略或留空 `""`。
 
-<!-- Please link to the issue that this pull request addresses. e.g. #123 -->
+### 友链 PR 自查清单
 
+- [ ] 仅新增或修改了我自己的 `friends/<id>.json` 文件（未改动他人友链）
+- [ ] 已填写必填项 `name`（昵称）和 `url`（以 `http://` 或 `https://` 开头）
+- [ ] 如填写了 `avatar`，已确认是可公开访问的图床链接（以 `http://` 或 `https://` 开头）
 
-## Changes
+---
 
-<!-- Please describe the changes you made in this pull request. -->
+## 其他变更说明（非友链 PR 可填写）
 
-
-## How To Test
-
-<!-- Please describe how you tested your changes. -->
-
-
-## Screenshots (if applicable)
-
-<!-- If you made any UI changes, please include screenshots. -->
-
-
-## Additional Notes
-
-<!-- Any additional information that you want to share with the reviewer. -->
+<!-- 如果此 PR 不是友链申请，请简要说明你的改动内容 -->

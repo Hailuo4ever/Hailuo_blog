@@ -56,6 +56,12 @@ jobs:
       - name: Test search and problem extraction
         run: pnpm test:search && pnpm test:problem-search
 
+      - name: Validate friend links
+        run: pnpm run verify:friends
+
+      - name: Test friend links validation
+        run: pnpm run test:friends
+
   build:
     strategy:
       matrix:

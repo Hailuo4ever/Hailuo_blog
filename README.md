@@ -6,3 +6,7 @@
 
 - Node.js 24
 - pnpm 11.22.0
+
+## 友链申请
+
+欢迎所有人通过提交 Pull Request 填写友链信息，详细格式与操作步骤请查看 [`friends/README.md`](./friends/README.md)。

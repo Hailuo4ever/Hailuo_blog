@@ -28,6 +28,8 @@
     "prebuild": "node scripts/prepare-build.test.js && node scripts/verify-posts.test.js",
     "deploy": "pnpm run build && wrangler deploy",
     "verify:posts": "node scripts/verify-posts.js",
+    "verify:friends": "node scripts/validate-friends.js",
+    "test:friends": "node --test scripts/friends.test.js",
     "test:build-safety": "node scripts/prepare-build.test.js && node scripts/verify-posts.test.js",
     "test:prepare-build": "node scripts/prepare-build.test.js",
     "test:verify-posts": "node scripts/verify-posts.test.js",

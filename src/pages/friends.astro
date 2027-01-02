@@ -12,6 +12,7 @@ import {
 import I18nKey from "@/i18n/i18nKey";
 import { i18n } from "@/i18n/translation";
 import MainGridLayout from "@/layouts/MainGridLayout.astro";
+import { formatFriendUrl, loadFriendLinks } from "@/utils/friends-loader";
 
 // 检查页面是否启用
 if (!siteConfig.pages.friends) {
@@ -34,14 +35,19 @@ const isCommentEnabled =
 	commentConfig.type !== "none" &&
 	friendsPageConfig.showComment !== false;
 
-// 使用配置文件中的友链数据，按权重排序
-const items = getEnabledFriends();
+// 加载仓库 friends/*.json 中的友链数据，并兼容手动配置
+const items = loadFriendLinks(
+	undefined,
+	getEnabledFriends(),
+	friendsPageConfig.randomizeSort,
+);
 const allTags = [...new Set(items.flatMap((item) => item.tags || []))].sort();
 
-// 页面标题和描述
+// 页面标题、描述与仓库 PR 链接
 const title = friendsPageConfig.title || i18n(I18nKey.friends);
 const description =
 	friendsPageConfig.description || i18n(I18nKey.friendsDescription);
+const prUrl = friendsPageConfig.prUrl?.trim();
 ---
 
 <MainGridLayout title={title} description={description}>
@@ -64,7 +70,22 @@ const description =
         {
           description && (
             <p class="text-base text-neutral-600 dark:text-neutral-400 leading-relaxed mb-4">
-              {description}
+              {prUrl ? (
+                <a
+                  href={prUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1 text-(--primary) font-medium hover:underline underline-offset-4 transition-colors"
+                >
+                  <span>{description}</span>
+                  <Icon
+                    name="material-symbols:arrow-outward-rounded"
+                    class="text-[1.1rem] shrink-0"
+                  />
+                </a>
+              ) : (
+                description
+              )}
             </p>
           )
         }
@@ -86,23 +107,25 @@ const description =
                 class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-(--line-divider) bg-transparent text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 dark:placeholder-neutral-500 focus:border-(--primary) focus:ring-1 focus:ring-(--primary) outline-none transition-all duration-200 text-sm"
               />
             </div>
-            <div class="flex flex-wrap gap-2">
-              <button
-                data-tag="all"
-                class="category-pill px-3 py-1.5 rounded-full text-sm font-medium transition-colors duration-200"
-                data-active
-              >
-                {i18n(I18nKey.all)}
-              </button>
-              {allTags.map((tag) => (
+            {allTags.length > 0 && (
+              <div class="flex flex-wrap gap-2">
                 <button
-                  data-tag={tag}
+                  data-tag="all"
                   class="category-pill px-3 py-1.5 rounded-full text-sm font-medium transition-colors duration-200"
+                  data-active
                 >
-                  {tag}
+                  {i18n(I18nKey.all)}
                 </button>
-              ))}
-            </div>
+                {allTags.map((tag) => (
+                  <button
+                    data-tag={tag}
+                    class="category-pill px-3 py-1.5 rounded-full text-sm font-medium transition-colors duration-200"
+                  >
+                    {tag}
+                  </button>
+                ))}
+              </div>
+            )}
           </friend-filter>
         )
       }
@@ -117,60 +140,89 @@ const description =
           )
         }
         {
-          items.map((item) => (
-            <a
-              href={item.siteurl}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-tags={item.tags?.join(",")}
-              class="friend-card group flex items-center gap-3 p-2.5 rounded-xl border border-(--line-divider) hover:border-(--primary) hover:bg-(--card-bg) transition-all duration-300 hover:shadow-lg relative overflow-hidden"
-            >
-              {/* 背景装饰 - 仅悬停显示 */}
-              <div class="absolute inset-0 bg-(--primary) opacity-0 group-hover:opacity-5 transition-opacity duration-300 pointer-events-none" />
+          items.map((item) => {
+            const avatarUrl = item.imgurl?.trim() || "";
+            const displayUrl = formatFriendUrl(item.siteurl);
+            const subtitle = item.desc?.trim() || displayUrl;
+            return (
+              <a
+                href={item.siteurl}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-tags={item.tags?.join(",") || ""}
+                data-url={displayUrl.toLowerCase()}
+                class="friend-card group flex items-center gap-3 p-2.5 rounded-xl border border-(--line-divider) hover:border-(--primary) hover:bg-(--card-bg) transition-all duration-300 hover:shadow-lg relative overflow-hidden"
+              >
+                {/* 背景装饰 - 仅悬停显示 */}
+                <div class="absolute inset-0 bg-(--primary) opacity-0 group-hover:opacity-5 transition-opacity duration-300 pointer-events-none" />
 
-              {/* 外部链接图标 - 固定在卡片右上角 */}
-              <Icon
-                name="material-symbols:arrow-outward-rounded"
-                class="absolute top-3 right-3 text-(--primary) text-lg opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300"
-              />
-
-              {/* 头像 */}
-              <div class="relative w-16 h-16 shrink-0 rounded-xl overflow-hidden bg-zinc-100 dark:bg-zinc-800 border border-black/5 dark:border-white/5 group-hover:scale-105 transition-transform duration-300">
-                <img
-                  src={item.imgurl}
-                  alt={item.title}
-                  class="w-full h-full object-cover"
+                {/* 外部链接图标 - 固定在卡片右上角 */}
+                <Icon
+                  name="material-symbols:arrow-outward-rounded"
+                  class="absolute top-3 right-3 text-(--primary) text-lg opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300"
                 />
-              </div>
 
-              {/* 内容 */}
-              <div class="grow min-w-0 flex flex-col justify-center gap-0.5">
-                <div class="font-bold text-base text-neutral-900 dark:text-neutral-100 group-hover:text-(--primary) transition-colors truncate pr-4">
-                  {item.title}
+                {/* 头像（可选，未填写或加载失败时显示默认头像图标） */}
+                <div class="relative w-16 h-16 shrink-0 rounded-xl overflow-hidden bg-zinc-100 dark:bg-zinc-800 border border-black/5 dark:border-white/5 flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
+                  {avatarUrl ? (
+                    <>
+                      <img
+                        src={avatarUrl}
+                        alt={item.title}
+                        loading="lazy"
+                        decoding="async"
+                        referrerpolicy="no-referrer"
+                        class="w-full h-full object-cover"
+                        onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex'"
+                      />
+                      <span
+                        class="friend-avatar-fallback"
+                        style="display:none"
+                        aria-hidden="true"
+                      >
+                        <Icon
+                          name="material-symbols:person-rounded"
+                          class="w-9 h-9"
+                        />
+                      </span>
+                    </>
+                  ) : (
+                    <span class="friend-avatar-fallback" aria-hidden="true">
+                      <Icon
+                        name="material-symbols:person-rounded"
+                        class="w-9 h-9"
+                      />
+                    </span>
+                  )}
                 </div>
 
-                <div
-                  class="text-sm text-neutral-500 dark:text-neutral-400 line-clamp-1"
-                  title={item.desc}
-                >
-                  {item.desc}
-                </div>
+                {/* 内容 */}
+                <div class="grow min-w-0 flex flex-col justify-center gap-0.5">
+                  <div class="font-bold text-base text-neutral-900 dark:text-neutral-100 group-hover:text-(--primary) transition-colors truncate pr-4">
+                    {item.title}
+                  </div>
 
-                {/* 标签 */}
-                <div class="flex flex-wrap gap-1 mt-1">
-                  {item.tags && item.tags.length > 0
-                    ? item.tags
-                        .slice(0, 3)
-                        .map((tag) => (
-                          <span class="text-[0.65rem] px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400 transition-colors duration-300">
-                            {tag}
-                          </span>
-                        ))
-                    : null}
+                  <div
+                    class="text-sm text-neutral-500 dark:text-neutral-400 line-clamp-1"
+                    title={subtitle}
+                  >
+                    {subtitle}
+                  </div>
+
+                  {/* 标签 */}
+                  {item.tags && item.tags.length > 0 && (
+                    <div class="flex flex-wrap gap-1 mt-1">
+                      {item.tags.slice(0, 3).map((tag) => (
+                        <span class="text-[0.65rem] px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400 transition-colors duration-300">
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              </div>
-            </a>
-          ))
+              </a>
+            );
+          })
         }
       </div>
 
@@ -204,18 +256,23 @@ const description =
 
         constructor() {
           super();
+          this.handleClick = this.handleClick.bind(this);
+          this.handleInput = this.handleInput.bind(this);
         }
 
         connectedCallback() {
           this.addEventListener("click", this.handleClick);
-          const input = this.querySelector("[data-search]");
-          if (input) {
-            input.addEventListener("input", () => this.applyFilters());
-          }
+          this.addEventListener("input", this.handleInput);
         }
 
         disconnectedCallback() {
           this.removeEventListener("click", this.handleClick);
+          this.removeEventListener("input", this.handleInput);
+        }
+
+        handleInput(e) {
+          if (!e.target?.matches?.("[data-search]")) return;
+          this.applyFilters();
         }
 
         handleClick(e) {
@@ -246,7 +303,8 @@ const description =
 
           cards.forEach((card) => {
             const cardEl = card;
-            const tags = (cardEl.dataset.tags || "").split(",");
+            const tags = (cardEl.dataset.tags || "").split(",").filter(Boolean);
+            const url = (cardEl.dataset.url || "").toLowerCase();
             const name = (cardEl.querySelector(".font-bold")?.textContent || "").toLowerCase();
             const desc = (cardEl.querySelector(".line-clamp-1")?.textContent || "").toLowerCase();
 
@@ -257,6 +315,7 @@ const description =
               !query ||
               name.includes(query) ||
               desc.includes(query) ||
+              url.includes(query) ||
               tags.some((t) => t.toLowerCase().includes(query));
 
             if (tagMatch && searchMatch) {
@@ -281,10 +340,25 @@ const description =
   </script>
 
   <style is:global>
+    friend-filter {
+      display: block;
+    }
+
     .friends-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
       gap: 0.75rem;
+    }
+
+    .friend-avatar-fallback {
+      color: color-mix(in srgb, var(--primary) 80%, transparent);
+      background: color-mix(in srgb, var(--primary) 12%, transparent);
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
     }
   </style>
 </MainGridLayout>

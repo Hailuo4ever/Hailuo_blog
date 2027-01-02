@@ -1,0 +1,47 @@
+name: Validate Friend Links PR
+
+on:
+  pull_request:
+    branches: [ master, main ]
+    paths:
+      - "friends/**"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    name: Validate friends/*.json
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@cdca7365b2dadb8aad0a33bc7601856ffabcc48e # v4.3.0
+        with:
+          node-version: 24
+
+      - name: Validate friend link files
+        id: verify
+        run: |
+          set +e
+          output=$(node scripts/validate-friends.js 2>&1)
+          status=$?
+          echo "$output"
+          {
+            echo "### 友链格式校验结果"
+            echo ""
+            if [ "$status" -eq 0 ]; then
+              echo "✅ 校验通过！\`friends/\` 下所有友链文件格式均合法。"
+            else
+              echo "❌ 校验失败，请根据以下提示修正后重新提交："
+              echo ""
+              echo '```text'
+              echo "$output"
+              echo '```'
+              echo ""
+              echo "填写规范请参考 [\`friends/README.md\`](https://github.com/Hailuo4ever/Hailuo_blog/blob/master/friends/README.md)。"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
